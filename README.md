@@ -1,6 +1,6 @@
 # CloudForge
 
-[![CI](https://github.com/USERNAME/cloudforge/actions/workflows/ci.yml/badge.svg)](https://github.com/USERNAME/cloudforge/actions/workflows/ci.yml)
+[![CI](https://github.com/Yuvraj27-5/cloudforge/actions/workflows/ci.yml/badge.svg)](https://github.com/Yuvraj27-5/cloudforge/actions/workflows/ci.yml)
 
 Intelligent multi-cloud CI/CD and deployment risk management platform.
 
