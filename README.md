@@ -6,7 +6,7 @@
 
 CloudForge adds a risk-aware decision gate between a successful build and a deployment. It collects delivery metrics, asks a machine-learning service to estimate deployment risk, and applies an explicit backend policy before a deployment can start.
 
-The current milestone is a working local MVP: project and deployment management, deployment metrics, an explainable risk assessment, a fail-closed decision gate, a sample workload, and automated CI checks. Kubernetes orchestration, production monitoring, automatic rollback, and live AWS/Azure provisioning remain planned milestones—not features to assume are already available.
+The current milestone is a working local MVP: project and deployment management, deployment metrics, explainable risk assessment, a fail-closed decision gate, a sample workload, automated CI checks, and a local kind deployment. Prometheus/Grafana monitoring, automatic rollback, and live AWS/Azure provisioning remain planned milestones—not features to assume are already available.
 
 ## Product capabilities
 
@@ -135,6 +135,22 @@ Open http://localhost:3000/health.
 
 For the guided walkthrough, see [docs/INTERVIEW-DEMO.md](docs/INTERVIEW-DEMO.md).
 
+## Optional: deploy the sample workload to local Kubernetes
+
+Install Docker Desktop, kind, and kubectl. Start Docker Desktop, then run:
+
+```powershell
+.\scripts\kind-up.ps1
+```
+
+In another terminal, expose the ClusterIP service:
+
+```powershell
+kubectl port-forward -n cloudforge svc/cloudforge-sample-app 3000:3000
+```
+
+Open http://localhost:3000/health. Inspect pods and services with `kubectl get pods,services -n cloudforge`. See [docs/phase-9-notes.md](docs/phase-9-notes.md) for the design and teardown instructions.
+
 ## Tests and quality checks
 
 Run each suite from its module directory:
@@ -177,8 +193,8 @@ docs/             Architecture, roadmap, environment, and demo guide
 
 | Milestone | Status |
 |---|---|
-| 0–8: local platform, CRUD, deployment lifecycle, sample workload, CI, Docker, security checks, ML risk scoring, policy gate | Implemented in the repository |
-| 9: local Kubernetes deployment with verified probes | Planned |
+| 0–9: local platform, CRUD, deployment lifecycle, sample workload, CI, Docker, security checks, ML risk scoring, policy gate, local kind deployment | Implemented in the repository |
+| 9: local Kubernetes deployment with verified probes | Implemented; CI smoke-tested |
 | 10: Prometheus metrics and Grafana dashboards | Planned |
 | 11: health-based automatic rollback | Planned |
 | 12: AWS ECR/EKS provider | Planned |

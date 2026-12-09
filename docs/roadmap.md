@@ -15,7 +15,7 @@ criterion.
 | 6 ✅ | Security and code analysis | Trivy and static analysis run in CI; metrics stored | workflows, `backend/deployment` |
 | 7 ✅ | ML risk engine | `POST /predict-risk` returns a scored, explained result | `ml-service`, `backend/risk` |
 | 8 ✅ | Decision engine | LOW approves, MEDIUM gates, HIGH blocks; every decision persisted | `backend/risk`, `backend/deployment` |
-| 9 | Local Kubernetes | Sample app deployed to kind; pods, service, probes verified | `infrastructure/kubernetes` |
+| 9 ✅ | Local Kubernetes | Sample app deployed to kind; two replicas, service, and probes verified in CI | `infrastructure/kubernetes`, `scripts` |
 | 10 | Monitoring | Prometheus scrapes metrics; Grafana dashboards render | `monitoring` |
 | 11 | Automatic rollback | A deliberately failing deployment rolls back on its own and records why | `backend/cloud`, workflows |
 | 12 | AWS | ECR to EKS deployment through the same abstraction | `infrastructure/aws`, `backend/cloud` |
@@ -23,8 +23,7 @@ criterion.
 
 ## Sequencing rules
 
-**Phase 9 gates 12 and 13.** If deployment and rollback are not solid against a
-local cluster, cloud credentials only add expensive, slow failure modes to debug.
+**Phase 9 gates 12 and 13.** The local sample workload is now deployed and smoke-tested against kind. The backend still needs a Kubernetes orchestration adapter, and rollback must be proven locally before cloud credentials add another failure mode.
 
 **Phase 8 must not depend on Phase 7's internals.** The decision engine reads a risk
 score through an interface. Swapping the model must not touch the decision code.

@@ -317,6 +317,70 @@ jobs:
       - name: Clean up
         if: always()
         run: docker rm -f sample || true
+  kind-smoke:
+    name: Local Kubernetes smoke test
+    runs-on: ubuntu-latest
+    needs: sample-app-tests
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Install kubectl
+        run: |
+          KUBECTL_VERSION="v1.32.0"
+          curl -fsSLO "https://dl.k8s.io/release/${KUBECTL_VERSION}/bin/linux/amd64/kubectl"
+          chmod +x kubectl
+          sudo install kubectl /usr/local/bin/kubectl
+
+      - name: Install kind
+        run: |
+          curl -fsSLo kind https://kind.sigs.k8s.io/dl/v0.27.0/kind-linux-amd64
+          chmod +x kind
+          sudo install kind /usr/local/bin/kind
+
+      - name: Build sample workload image
+        run: |
+          docker build --build-arg "COMMIT_SHA=${GITHUB_SHA}" --build-arg "APP_VERSION=${GITHUB_RUN_NUMBER}" --build-arg "BUILD_TIME=$(date -u +%Y-%m-%dT%H:%M:%SZ)" --tag cloudforge-sample-app:local ./sample-app
+
+      - name: Create kind cluster and load image
+        run: |
+          kind create cluster --name cloudforge --wait 120s
+          kind load docker-image cloudforge-sample-app:local --name cloudforge
+
+      - name: Apply manifests and wait for rollout
+        run: |
+          kubectl apply -k infrastructure/kubernetes/overlays/local
+          kubectl rollout status deployment/cloudforge-sample-app -n cloudforge --timeout=120s
+          kubectl get pods,services -n cloudforge -o wide
+
+      - name: Verify both replicas and service health
+        run: |
+          kubectl get deployment cloudforge-sample-app -n cloudforge -o json | jq -e '.status.readyReplicas == 2' > /dev/null
+          kubectl port-forward -n cloudforge svc/cloudforge-sample-app 3000:3000 > "$RUNNER_TEMP/port-forward.log" 2>&1 &
+          echo $! > "$RUNNER_TEMP/port-forward.pid"
+
+          for attempt in $(seq 1 30); do
+            if curl -fsS http://localhost:3000/health > "$RUNNER_TEMP/health.json"; then
+              cat "$RUNNER_TEMP/health.json"
+              jq -e '.status == "UP"' "$RUNNER_TEMP/health.json" > /dev/null
+              curl -fsS http://localhost:3000/ | jq -e '.service == "sample-app"' > /dev/null
+              exit 0
+            fi
+            sleep 2
+          done
+
+          cat "$RUNNER_TEMP/port-forward.log"
+          kubectl describe pods -n cloudforge
+          exit 1
+
+      - name: Clean up
+        if: always()
+        run: |
+          if [ -f "$RUNNER_TEMP/port-forward.pid" ]; then
+            kill "$(cat "$RUNNER_TEMP/port-forward.pid")" || true
+          fi
+          kind delete cluster --name cloudforge || true
+
   security-scan:
     name: Security scan
     runs-on: ubuntu-latest
