@@ -2,128 +2,216 @@
 
 [![CI](https://github.com/Yuvraj27-5/cloudforge/actions/workflows/ci.yml/badge.svg)](https://github.com/Yuvraj27-5/cloudforge/actions/workflows/ci.yml)
 
-Intelligent multi-cloud CI/CD and deployment risk management platform.
+**Intelligent CI/CD and deployment-risk management for cloud-native applications.**
 
-CloudForge inserts a decision layer between "tests passed" and "deploy". It extracts
-features from a change (diff size, coverage, complexity, vulnerability counts,
-deployment history), scores deployment risk with a machine learning model, and
-approves, gates, or blocks the deployment. After deploying it watches the workload
-and rolls back automatically when health degrades.
+CloudForge adds a risk-aware decision gate between a successful build and a deployment. It collects delivery metrics, asks a machine-learning service to estimate deployment risk, and applies an explicit backend policy before a deployment can start.
 
-> **Status: Phase 8 complete.** Project management works end to end. No risk model,
-> no Kubernetes, no cloud providers, no authentication yet. See the roadmap below.
+The current milestone is a working local MVP: project and deployment management, deployment metrics, explainable risk assessment, a fail-closed decision gate, a sample workload, automated CI checks, and a local kind deployment. Prometheus/Grafana monitoring, automatic rollback, and live AWS/Azure provisioning remain planned milestones—not features to assume are already available.
 
-> **Local note:** Postgres is mapped to host port **5433**, not the default 5432,
-> because another service already holds 5432 on the primary dev machine. Both
-> `.env` (`POSTGRES_PORT`) and `application.yml` (`CLOUDFORGE_DB_URL`) reflect this.
+## Product capabilities
+
+- **Project management:** register repositories, target environments, and cloud-provider intent.
+- **Deployment lifecycle:** record deployments and their state transitions.
+- **Delivery metrics:** store test, coverage, complexity, vulnerability, and deployment-history signals.
+- **Risk scoring:** a separate FastAPI service returns a risk score, risk band, and feature-level explanation.
+- **Policy enforcement:** the Spring Boot backend owns the final decision. LOW can be approved, MEDIUM requires extra validation, and HIGH is blocked. Missing or unavailable risk assessments fail closed.
+- **Sample workload:** a small Node.js service provides healthy and deliberately degraded modes for later deployment/rollback demonstrations.
+- **Engineering quality:** frontend type-check/build, backend tests, sample-app tests, container smoke checks, and security scanning run in GitHub Actions.
+
+> **Model limitation:** the initial risk model is trained on synthetic examples generated from documented assumptions. Its metrics measure how well it learns those assumptions; they are not evidence of real-world deployment-failure prediction. The API exposes `trained_on: "synthetic"` so this limitation remains visible.
 
 ## Architecture
 
-| Component | Stack | Port |
+```text
+React + TypeScript (5173)
+          |
+          v
+Spring Boot API (8080) ------ PostgreSQL 18
+          |
+          v
+FastAPI risk service (8000)
+
+Sample workload (Node.js / Docker, 3000)
+```
+
+| Component | Technology | Local address |
 |---|---|---|
-| `frontend` | React 19 + TypeScript + Vite 8 | 5173 |
-| `backend` | Java 25 + Spring Boot 4.1 | 8080 |
-| `ml-service` | Python 3.13+ + FastAPI | 8000 |
-| `postgres` | PostgreSQL 18 (Docker) | 5432 |
-| `sample-app` | Deployment target (Phase 3) | — |
+| Dashboard | React 19, TypeScript, Vite | http://localhost:5173 |
+| API and policy engine | Java 25, Spring Boot 4.1 | http://localhost:8080 |
+| API health | Spring Boot Actuator | http://localhost:8080/actuator/health |
+| Risk service | Python, FastAPI, scikit-learn | http://localhost:8000 |
+| Risk API documentation | FastAPI OpenAPI | http://localhost:8000/docs |
+| Database | PostgreSQL 18 (Docker) | localhost:5433 |
+| Sample workload | Node.js | http://localhost:3000 |
 
-Calls flow one way: frontend to backend to ML service. Only the backend touches the
-database. See [docs/architecture.md](docs/architecture.md).
+Only the backend communicates with PostgreSQL. The frontend calls the backend; the backend calls the stateless risk service.
 
-## Prerequisites (Windows 11)
+## Quick start (Windows 11 + PowerShell)
 
-Git, JDK 25, Node.js 22.12+ or 24 LTS, Python 3.13+, Docker Desktop with the WSL2
-backend. Maven is not needed — the repository ships the Maven wrapper.
+### Prerequisites
 
-## Getting started
+- Git
+- JDK 25
+- Node.js 22.12+ or 24 LTS
+- Python 3.13+
+- Docker Desktop using the WSL2 backend
 
-Full walkthrough in [GETTING-STARTED.md](GETTING-STARTED.md). Short version:
+The repository includes the Maven wrapper; a separate Maven installation is not required.
+
+### 1. Start PostgreSQL
+
+From the repository root:
 
 ```powershell
 Copy-Item .env.example .env
 docker compose up -d
+docker compose ps
+```
 
-# Terminal 1
+The example configuration maps PostgreSQL to host port **5433**. The container listens on 5432 internally.
+
+### 2. Start the backend
+
+In a new terminal:
+
+```powershell
 cd backend
 .\mvnw.cmd spring-boot:run
+```
 
-# Terminal 2
+Verify: http://localhost:8080/actuator/health
+
+### 3. Train and start the risk service
+
+In a new terminal:
+
+```powershell
 cd ml-service
 python -m venv .venv
 .\.venv\Scripts\Activate.ps1
+python -m pip install --upgrade pip
 pip install -r requirements-dev.txt
+python -m app.models.train
 uvicorn app.main:app --reload --port 8000
+```
 
-# Terminal 3
+Training creates a local `risk_model.joblib` file. It is intentionally not committed; train it after cloning. Verify the model is loaded at http://localhost:8000/health and open the API docs at http://localhost:8000/docs.
+
+If PowerShell blocks virtual-environment activation, run `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned` once, then activate again.
+
+### 4. Start the dashboard
+
+In a new terminal:
+
+```powershell
 cd frontend
 Copy-Item .env.example .env
-npm install
+npm ci
 npm run dev
 ```
 
-Open http://localhost:5173. It should report the backend as reachable.
+Open http://localhost:5173.
 
-## Verification
+### 5. Optional: run the sample workload
 
-| Check | URL | Expected |
-|---|---|---|
-| Backend health | http://localhost:8080/actuator/health | `"status":"UP"` with a `db` component UP |
-| Backend API | http://localhost:8080/api/v1/system/info | JSON, phase `0` |
-| Projects API | http://localhost:8080/api/v1/projects | Paged project list |
-| ML health | http://localhost:8000/health | `"status":"UP"`, `"model_loaded":false` |
-| ML docs | http://localhost:8000/docs | Swagger UI |
-| Frontend | http://localhost:5173 | Backend reachable |
-
-## Tests
+From the repository root:
 
 ```powershell
-cd backend;    .\mvnw.cmd test
-cd ml-service; pytest
-cd frontend;   npm run build
+docker compose --profile sample up -d --build
 ```
 
-## Repository layout
+Open http://localhost:3000/health.
 
+## Verify the system
+
+| Check | Expected result |
+|---|---|
+| `GET /actuator/health` | Backend and database report UP |
+| `GET /api/v1/system/info` | Service metadata reports milestone 8 |
+| `GET /api/v1/projects` | Paginated project collection |
+| `GET /health` on port 8000 | Risk service UP and model_loaded true after training |
+| `POST /predict-risk` | Risk score, band, recommendation, and explanation |
+| Dashboard | Projects, deployments, and risk pages load from the API |
+
+For the guided walkthrough, see [docs/INTERVIEW-DEMO.md](docs/INTERVIEW-DEMO.md).
+
+## Optional: deploy the sample workload to local Kubernetes
+
+Install Docker Desktop, kind, and kubectl. Start Docker Desktop, then run:
+
+```powershell
+.\scripts\kind-up.ps1
 ```
-cloudforge/
-├── backend/            Spring Boot API and orchestration
-├── frontend/           React dashboard
-├── ml-service/         FastAPI deployment risk engine
-├── sample-app/         Workload CloudForge deploys        (Phase 3)
-├── infrastructure/     Kubernetes manifests, AWS, Azure   (Phases 9, 12, 13)
-├── monitoring/         Prometheus and Grafana             (Phase 10)
-├── scripts/            Developer convenience scripts
-├── docs/               Architecture, API conventions, roadmap
-├── .github/workflows/  CI pipelines                       (Phase 4)
-└── docker-compose.yml  Local Postgres
+
+In another terminal, expose the ClusterIP service:
+
+```powershell
+kubectl port-forward -n cloudforge svc/cloudforge-sample-app 3000:3000
 ```
 
-Every directory that is empty today carries a README naming the phase that fills it
-and what goes in it. See [docs/roadmap.md](docs/roadmap.md) for the full sequence
-and the exit criterion for each phase.
+Open http://localhost:3000/health. Inspect pods and services with `kubectl get pods,services -n cloudforge`. See [docs/phase-9-notes.md](docs/phase-9-notes.md) for the design and teardown instructions.
 
-## Security
+## Tests and quality checks
 
-No credentials live in this repository. `.env` is gitignored; `.env.example`
-documents the required keys. Cloud credentials come from IAM roles and managed
-identity, never from committed files. See
-[docs/environment-configuration.md](docs/environment-configuration.md).
+Run each suite from its module directory:
+
+```powershell
+# Backend
+cd backend
+.\mvnw.cmd test
+
+# ML service
+cd ..\ml-service
+pytest
+
+# Frontend
+cd ..\frontend
+npm run lint
+npm run build
+
+# Sample workload
+cd ..\sample-app
+npm test
+```
+
+GitHub Actions runs the automated checks on pull requests to `main` and pushes to `main`. A green CI run is the verification signal; do not describe a feature as tested unless its relevant check has passed.
+
+## Repository map
+
+```text
+backend/          Spring Boot API, persistence, policy engine, tests
+frontend/         React dashboard and typed API client
+ml-service/       FastAPI scoring service, training pipeline, tests
+sample-app/       Controlled workload for deployment experiments
+infrastructure/   Planned local Kubernetes, AWS, and Azure manifests
+monitoring/       Planned Prometheus and Grafana configuration
+docs/             Architecture, roadmap, environment, and demo guide
+.github/workflows/ CI and security automation
+```
 
 ## Roadmap
 
-| Phase | Deliverable |
+| Milestone | Status |
 |---|---|
-| 0 | Repository and local environment ✅ |
-| 1 | Project management CRUD, end to end ✅ |
-| 2 | Deployment records and lifecycle ✅ |
-| 3 | Sample application ✅ |
-| 4 | GitHub Actions CI ✅ |
-| 5 | Docker build and tagging ✅ |
-| 6 | Trivy and static analysis ✅ |
-| 7 | ML risk engine ✅ |
-| 8 | Deployment decision engine ✅ |
-| 9 | Local Kubernetes (kind) |
-| 10 | Prometheus and Grafana |
-| 11 | Automatic rollback |
-| 12 | AWS (ECR + EKS) |
-| 13 | Azure (ACR + AKS) |
+| 0–9: local platform, CRUD, deployment lifecycle, sample workload, CI, Docker, security checks, ML risk scoring, policy gate, local kind deployment | Implemented in the repository |
+| 9: local Kubernetes deployment with verified probes | Implemented; CI smoke-tested |
+| 10: Prometheus metrics and Grafana dashboards | Planned |
+| 11: health-based automatic rollback | Planned |
+| 12: AWS ECR/EKS provider | Planned |
+| 13: Azure ACR/AKS provider | Planned |
+
+Track the exit criteria in [docs/roadmap.md](docs/roadmap.md). Cloud credentials and paid infrastructure are not required for the local MVP.
+
+## Security and configuration
+
+- Copy `.env.example` to `.env`; never commit real secrets.
+- The committed environment file contains local-development placeholders only.
+- Use GitHub Actions secrets, AWS IAM roles, or Azure managed identity for real credentials.
+- Do not use synthetic-model scores as a production deployment-safety guarantee.
+- Review dependency and container scan findings before deploying outside a local environment.
+
+## Maintainer
+
+Maintained by **Yuvraj** — [GitHub: Yuvraj27-5](https://github.com/Yuvraj27-5).
+
+Copyright © 2026 Yuvraj27-5. Third-party dependencies and any future externally sourced components remain subject to their respective licenses and notices.

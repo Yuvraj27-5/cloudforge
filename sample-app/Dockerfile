@@ -20,7 +20,7 @@ LABEL org.opencontainers.image.title="cloudforge-sample-app" \
       org.opencontainers.image.revision="${COMMIT_SHA}" \
       org.opencontainers.image.version="${APP_VERSION}" \
       org.opencontainers.image.created="${BUILD_TIME}" \
-      org.opencontainers.image.source="https://github.com/cloudforge/sample-app"
+      org.opencontainers.image.source="https://github.com/Yuvraj27-5/cloudforge"
 
 ENV NODE_ENV=production \
     PORT=3000 \

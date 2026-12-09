@@ -58,7 +58,8 @@ export default function AppShell({ title, context, action, children }: Props) {
         </nav>
 
         <div className="sidebar-foot">
-          Local development
+          <div>Maintained by <a href="https://github.com/Yuvraj27-5" target="_blank" rel="noreferrer">Yuvraj</a></div>
+          <div>© 2026 Yuvraj27-5</div>
           <div className="status-line">
             <span className={`dot ${apiState}`} />
             {apiLabel}

@@ -23,6 +23,6 @@ class SystemControllerTest {
         mockMvc.perform(get("/api/v1/system/info"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.service").value("cloudforge-backend"))
-                .andExpect(jsonPath("$.phase").value("0"));
+                .andExpect(jsonPath("$.phase").value("8"));
     }
 }

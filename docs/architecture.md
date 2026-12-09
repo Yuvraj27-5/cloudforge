@@ -39,9 +39,11 @@ public interface CloudDeploymentProvider {
 }
 ```
 
-Implementations: `LocalKubernetesProvider` (Phase 9), `AwsDeploymentProvider`
-(Phase 12), `AzureDeploymentProvider` (Phase 13). Strategy pattern, selected per
-project by configured cloud provider.
+Planned implementations: `LocalKubernetesProvider` (backend adapter), `AwsDeploymentProvider`
+(Phase 12), and `AzureDeploymentProvider` (Phase 13). Phase 9 currently provides
+Kustomize manifests and kind scripts to deploy and verify the sample workload; it
+does not yet let the Spring Boot API create Kubernetes Deployments dynamically.
+The provider adapter will be introduced as a separate, testable milestone.
 
 The orchestration service must contain zero provider-specific branches. If a
 `if (provider == AWS)` appears in the orchestrator, the abstraction has failed.
