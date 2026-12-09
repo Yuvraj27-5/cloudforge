@@ -17,7 +17,7 @@ public class SystemController {
 
     private static final String SERVICE = "cloudforge-backend";
     private static final String VERSION = "0.1.0";
-    private static final String PHASE = "0";
+    private static final String PHASE = "8";
 
     @GetMapping("/info")
     public ResponseEntity<SystemInfoResponse> info() {

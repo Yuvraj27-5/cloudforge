@@ -44,7 +44,7 @@ management:
 info:
   app:
     name: CloudForge Backend
-    phase: "0"
+    phase: "8"
 
 logging:
   level:

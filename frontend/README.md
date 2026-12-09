@@ -1,17 +1,35 @@
-# frontend
+# CloudForge dashboard
 
-React 19 + TypeScript + Vite dashboard for CloudForge.
+React 19 + TypeScript + Vite dashboard for the CloudForge deployment-risk platform.
+
+## Run locally
+
+Start the backend and PostgreSQL from the repository root first. Then:
 
 ```powershell
 Copy-Item .env.example .env
-npm install
-npm run dev     # http://localhost:5173
+npm ci
+npm run dev
 ```
 
-`vite.config.ts` proxies `/api` to `http://localhost:8080`, so the browser stays on
-one origin during development and CORS never applies locally.
+Open http://localhost:5173. The Vite development server proxies `/api` requests to the Spring Boot backend at http://localhost:8080.
 
-Phase 0 renders a backend connectivity probe only. Routing, TanStack Query, and the
-real dashboard arrive in Phase 1.
+## Dashboard areas
 
-Lint with `npm run lint` (oxlint). Type-check and build with `npm run build`.
+- **Projects:** create and browse tracked application repositories.
+- **Deployments:** review deployment records and lifecycle status.
+- **Deployment details:** inspect metrics, events, and risk assessments.
+- **Risk:** review deployments that need a risk decision.
+
+The UI uses TanStack Query for server state and a typed API client for backend requests. Business policy remains in the backend; the dashboard displays the API's decision rather than reimplementing it.
+
+## Quality checks
+
+```powershell
+npm run lint
+npm run build
+```
+
+## Maintainer
+
+Maintained by [Yuvraj27-5](https://github.com/Yuvraj27-5).
